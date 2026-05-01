@@ -1,0 +1,6 @@
+mut i = 0;
+
+mientras (i < 5) {
+    consola escribir(i);
+    i = i + 1;
+}

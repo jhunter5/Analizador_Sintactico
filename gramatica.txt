@@ -1,0 +1,114 @@
+# ── Punto inicial ────────────────────────────────────────────────────────────
+Programa -> ListaSentencias
+ListaSentencias -> Sentencia ListaSentencias | ε
+
+# ── Sentencias ────────────────────────────────────────────────────────────────
+# El prefijo 'id' se factoriza para resolver el conflicto LL(1) entre
+# Asignacion y ExpresionStmt (ambas podian empezar con id)
+Sentencia -> id SentenciaConId | ObjetoBuiltIn SentenciaConBuiltIn | Declaracion | IfStmt | WhileStmt | DoWhileStmt | ForStmt | SwitchStmt | ReturnStmt | ContinuarStmt | TryStmt | ExpresionStmt
+
+# Despues de ver 'id': operador de asignacion => asignacion, llamada/metodo => expresion
+# PrimarioSufijoReq (sin ε) obliga a que el id vaya seguido de ( o . — evita que "id id" sea valido
+SentenciaConId -> OperadorAsignacion Expresion PuntoYComaOpcional | PrimarioSufijoReq ExprMultiplicativa' ExprAditiva' ExprRelacional' ExprIgualdad' ExprAnd' ExprOr' PuntoYComaOpcional
+PrimarioSufijoReq -> ( Argumentos ) | . id ( Argumentos )
+
+# Despues de un objeto built-in solo se permite acceso a metodo: ObjetoBuiltIn.id(args)
+SentenciaConBuiltIn -> . id ( Argumentos ) ExprMultiplicativa' ExprAditiva' ExprRelacional' ExprIgualdad' ExprAnd' ExprOr' PuntoYComaOpcional
+
+# ── Expresiones ───────────────────────────────────────────────────────────────
+Expresion -> ExprOr
+ExprOr -> ExprAnd ExprOr'
+ExprOr' -> || ExprAnd ExprOr' | ε
+ExprAnd -> ExprIgualdad ExprAnd'
+ExprAnd' -> && ExprIgualdad ExprAnd' | ε
+ExprIgualdad -> ExprRelacional ExprIgualdad'
+# Los operadores de 3 chars van primero para que el lexer no los confunda con los de 2
+ExprIgualdad' -> === ExprRelacional ExprIgualdad' | !== ExprRelacional ExprIgualdad' | == ExprRelacional ExprIgualdad' | != ExprRelacional ExprIgualdad' | ε
+ExprRelacional -> ExprAditiva ExprRelacional'
+# Los de 2 chars van antes que los de 1
+ExprRelacional' -> <= ExprAditiva ExprRelacional' | >= ExprAditiva ExprRelacional' | < ExprAditiva ExprRelacional' | > ExprAditiva ExprRelacional' | ε
+ExprAditiva -> ExprMultiplicativa ExprAditiva'
+ExprAditiva' -> + ExprMultiplicativa ExprAditiva' | - ExprMultiplicativa ExprAditiva' | ε
+ExprMultiplicativa -> ExprUnaria ExprMultiplicativa'
+ExprMultiplicativa' -> * ExprUnaria ExprMultiplicativa' | / ExprUnaria ExprMultiplicativa' | % ExprUnaria ExprMultiplicativa' | ε
+ExprUnaria -> ! ExprUnaria | Primario
+
+# id PrimarioSufijo resuelve el conflicto: id | id(...) | id.id(...)
+Primario -> id PrimarioSufijo | ObjetoBuiltIn . id ( Argumentos ) | number | string | ( Expresion ) | crear id ( Argumentos )
+PrimarioSufijo -> ( Argumentos ) | . id ( Argumentos ) | ε
+
+# Tokens de objetos built-in — palabras reservadas que actuan como receptores de metodos
+ObjetoBuiltIn -> consola | Numero | Booleano | Cadena | Arreglo | Matriz | Mate
+
+# ── ExpresionStmt ─────────────────────────────────────────────────────────────
+# Solo cubre expresiones que NO empiezan con id (las de id van por SentenciaConId)
+ExpresionStmt -> ExprUnariaSinId ExprMultiplicativa' ExprAditiva' ExprRelacional' ExprIgualdad' ExprAnd' ExprOr' PuntoYComaOpcional
+ExprUnariaSinId -> ! ExprUnaria | PrimarioSinId
+PrimarioSinId -> number
+
+# ── Declaraciones ─────────────────────────────────────────────────────────────
+Declaracion -> DeclaracionVariable | DeclaracionFuncion
+
+# Expansion de: (const | mut | var) id (= Expresion)? ;
+DeclaracionVariable -> const id DeclaracionVariableInicio | mut id DeclaracionVariableInicio | var id DeclaracionVariableInicio
+DeclaracionVariableInicio -> = Expresion PuntoYComaOpcional | PuntoYComaOpcional
+
+DeclaracionFuncion -> funcion id ( Parametros ) Bloque
+Parametros -> id ListaParametros | ε
+ListaParametros -> , id ListaParametros | ε
+Bloque -> { ListaSentencias }
+
+# ── Asignaciones ──────────────────────────────────────────────────────────────
+# Los operadores mas largos van primero para que el lexer los reconozca correctamente
+OperadorAsignacion -> >>>= | **= | <<= | >>= | &&= | ||= | ??= | += | -= | *= | /= | %= | &= | ^= | |= | =
+
+# ── If ────────────────────────────────────────────────────────────────────────
+IfStmt -> si ( Expresion ) Bloque ElseOpcional
+ElseOpcional -> sino Bloque | ε
+
+# ── While ─────────────────────────────────────────────────────────────────────
+WhileStmt -> mientras ( Expresion ) Bloque
+
+# ── Do While ──────────────────────────────────────────────────────────────────
+DoWhileStmt -> hacer Bloque mientras ( Expresion ) PuntoYComaOpcional
+
+# ── For ───────────────────────────────────────────────────────────────────────
+# ForDeclaracion NO lleva ';' al final; el ';' lo provee ForStmt como separador
+ForStmt -> para ( ForInit ; Expresion ; Expresion ) Bloque
+ForInit -> ForDeclaracion | AsignacionSimple | ε
+ForDeclaracion -> const id ForDeclaracionInicio | mut id ForDeclaracionInicio | var id ForDeclaracionInicio
+ForDeclaracionInicio -> = Expresion | ε
+AsignacionSimple -> id = Expresion
+
+# ── Switch ────────────────────────────────────────────────────────────────────
+SwitchStmt -> elegir ( Expresion ) { ListaCasos DefaultOpcional }
+ListaCasos -> Caso ListaCasos | ε
+Caso -> caso Expresion : ListaSentencias romper PuntoYComaOpcional
+DefaultOpcional -> porDefecto : ListaSentencias romper PuntoYComaOpcional | ε
+
+# ── Return ────────────────────────────────────────────────────────────────────
+# Expansion de: Expresion?
+ReturnStmt -> retornar RetornoCuerpo
+# Con expresion: el ; es opcional.  Sin expresion: el ; es obligatorio (retornar ;)
+RetornoCuerpo -> Expresion PuntoYComaOpcional | ;
+
+# ── Continuar ────────────────────────────────────────────────────────────────
+# continuar;           → sin etiqueta (reinicia la iteración actual)
+# continuar etiqueta;  → con etiqueta (reinicia el bucle identificado por etiqueta)
+# Sin etiqueta: ';' obligatorio (igual que RetornoCuerpo sin expresion).
+# Con etiqueta:  id seguido de ';' opcional.
+# Esto evita el conflicto LL(1) que surge cuando PuntoYComaOpcional→ε mete 'id' en su predict-set.
+ContinuarStmt -> continuar ContinuarCuerpo
+ContinuarCuerpo -> ; | id PuntoYComaOpcional
+
+# ── Try-Catch ─────────────────────────────────────────────────────────────────
+TryStmt -> intentar Bloque capturar ( id ) Bloque
+
+# ── Punto y coma opcional ─────────────────────────────────────────────────────
+PuntoYComaOpcional -> ; | ε
+
+# ── Llamadas (referenciadas via PrimarioSufijo) ───────────────────────────────
+LlamadaFuncion -> id ( Argumentos )
+LlamadaMetodo -> id . id ( Argumentos )
+Argumentos -> Expresion ListaArgumentos | ε
+ListaArgumentos -> , Expresion ListaArgumentos | ε
