@@ -20,9 +20,22 @@ from collections import defaultdict
 EPSILON = 'ε'
 EOF = '$'
 
+# Cabezas de producción definidas en la gramática actual.
+# Se puebla en parse_grammar y permite que is_nonterminal distinga palabras
+# reservadas con mayúscula (Numero, Booleano…) de no-terminales reales.
+_known_nts: set[str] = set()
+
+
+def is_nonterminal(sym: str) -> bool:
+    if _known_nts:
+        return sym in _known_nts
+    # Fallback antes de que parse_grammar haya sido llamado
+    return bool(sym) and sym[0].isupper() and sym not in (EPSILON, EOF)
+
 
 def parse_grammar(text: str) -> tuple[str, dict[str, list[list[str]]]]:
     """Parsea la gramática desde texto y retorna (símbolo inicial, producciones)."""
+    global _known_nts
     productions: dict[str, list[list[str]]] = defaultdict(list)
     start = None
 
@@ -42,11 +55,8 @@ def parse_grammar(text: str) -> tuple[str, dict[str, list[list[str]]]]:
             symbols = [EPSILON if s in ('eps', 'ε', 'epsilon') else s for s in symbols]
             productions[head].append(symbols)
 
+    _known_nts = set(productions.keys())
     return start, dict(productions)
-
-
-def is_nonterminal(sym: str) -> bool:
-    return sym[0].isupper() and sym not in (EPSILON, EOF)
 
 
 def compute_first(productions: dict[str, list[list[str]]]) -> dict[str, set[str]]:
