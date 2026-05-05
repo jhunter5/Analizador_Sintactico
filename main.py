@@ -6,6 +6,7 @@ Con archivos    : python3 analizador.py <gramatica.txt> [<entrada.txt>]
 """
 
 import sys
+import os
 import re
 from ll1_sets import (
     parse_grammar,
@@ -22,7 +23,6 @@ from ll1_sets import (
 
 SPECIAL_PATTERNS: dict[str, str] = {
     "id":     r"[a-zA-Z_][a-zA-Z0-9_]*",
-    "num":    r"\d+(?:\.\d+)?",
     "number": r"\d+(?:\.\d+)?",
     "entero": r"\d+",
     "real":   r"\d+\.\d+",
@@ -125,6 +125,10 @@ class Lexer:
                     f"<{line}:{col}> Error léxico: símbolo no reconocido '{c}'"
                 )
 
+        if tokens and tokens[-1].lexeme != "\n":
+            line += 1
+            col = 1
+
         tokens.append(Token(EOF, EOF, line, col))
         return tokens
 
@@ -166,11 +170,28 @@ class SyntaxErr:
         self.expected = expected
 
     def __str__(self) -> str:
-        exp = ", ".join(f"\"{e}\"" for e in self.expected)
+        def _label(t: str) -> str:
+            pretty = {
+                "number": "valor_numérico",
+                "entero": "valor_numérico",
+                "real":   "valor_numérico",
+                "string": "cadena_de_caracteres",
+                "cadena": "cadena_de_caracteres",
+                "char":   "cadena_de_caracteres",
+            }
+
+            value = "final de archivo" if t == EOF else pretty.get(t, t)
+            if value.startswith('"') and value.endswith('"'):
+                return value
+            return f"\"{value}\""
+
+        found_label = _label(self.found)
+        exp = ", ".join(_label(e) for e in self.expected)
+
         return (
             f"<{self.line}:{self.col}> Error sintactico: "
-            f"se encontro: {self.found}; "
-            f"se esperaba: {exp}"
+            f"se encontro: {found_label}; "
+            f"se esperaba: {exp}."
         )
 
 
@@ -235,6 +256,8 @@ class Parser:
                 else:
                     # Se esperaba 'top', se encontró otra cosa
                     errors.append(SyntaxErr(cur.line, cur.col, cur.lexeme, [top]))
+                    if cur.type == EOF:
+                        break
                     # Recuperación: descartar el terminal esperado (inserción implícita)
                     stack.pop()
                 continue
@@ -251,9 +274,12 @@ class Parser:
                 expected = self._expected_from_stack(stack)
                 errors.append(SyntaxErr(cur.line, cur.col, cur.lexeme, expected))
 
+                if cur.type == EOF:
+                    break
+
                 # Recuperación modo pánico
                 follow_top = self.follow.get(top, set())
-                if cur.type in follow_top or cur.type == EOF:
+                if cur.type in follow_top:
                     # El token actual puede pertenecer a lo que sigue → descartar A
                     stack.pop()
                 else:
@@ -282,9 +308,8 @@ def read_grammar_interactive() -> str:
 
 
 def read_input_interactive() -> str:
-    print("\nIngrese la cadena a analizar:")
     try:
-        return input()
+        return sys.stdin.read() 
     except EOFError:
         return ""
 
@@ -294,9 +319,25 @@ def read_input_interactive() -> str:
 def main():
     args = sys.argv[1:]
 
+    default_grammar = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gramatica.txt")
+
+    # ── Resolver qué es gramática y qué es entrada ──────────────────────────
+    # 2 args : args[0]=gramática  args[1]=entrada
+    # 1 arg  : gramática=auto     args[0]=entrada
+    # 0 args : gramática=auto     entrada=interactiva
+    if len(args) >= 2:
+        grammar_file = args[0]
+        input_file   = args[1]
+    elif len(args) == 1:
+        grammar_file = default_grammar
+        input_file   = args[0]
+    else:
+        grammar_file = default_grammar
+        input_file   = None
+
     # ── Leer gramática ──────────────────────────────────────────────────────
-    if args:
-        with open(args[0], encoding="utf-8") as f:
+    if os.path.isfile(grammar_file):
+        with open(grammar_file, encoding="utf-8") as f:
             grammar_text = f.read()
     else:
         print("=" * 60)
@@ -341,8 +382,8 @@ def main():
     parser = Parser(table, start, productions, follow, first)
 
     # ── Leer entrada ────────────────────────────────────────────────────────
-    if len(args) >= 2:
-        with open(args[1], encoding="utf-8") as f:
+    if input_file:
+        with open(input_file, encoding="utf-8") as f:
             input_text = f.read()
     else:
         input_text = read_input_interactive()
@@ -360,8 +401,7 @@ def main():
         print("\nEl analisis sintactico ha finalizado exitosamente.")
     else:
         print()
-        for err in errors:
-            print(err)
+        print(errors[0])
 
 
 if __name__ == "__main__":

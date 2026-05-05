@@ -1,0 +1,421 @@
+╔══════════════════════════════════════════════════════════════════╗
+║              GRAMÁTICA LL(1) — EsJS (lectura humana)            ║
+╚══════════════════════════════════════════════════════════════════╝
+
+  Convenciones
+  ─────────────
+  • No-terminales  : PascalCase   (ej. Expresion, DeclaricionIf)
+  • Terminales     : minúsculas o símbolo literal  (ej. id, si, +)
+  • Épsilon        : ε
+  • Alternativas   : |
+  • Fin de entrada : $  (implícito)
+
+
+════════════════════════════════════════════════════════════════════
+  PUNTO DE ENTRADA
+════════════════════════════════════════════════════════════════════
+
+Programa
+    -> PuntoYComaOpcional ListaSentencias
+
+ListaSentencias
+    -> Sentencia ListaSentencias
+     | ε
+
+
+════════════════════════════════════════════════════════════════════
+  SENTENCIAS
+════════════════════════════════════════════════════════════════════
+
+Sentencia
+    -> id             SentenciaConId
+     | consola        SentenciaConConsola
+     | ObjetoPropioLenguaje  SentenciaConObjetoPropio
+     | Declaracion
+     | DeclaricionIf
+     | DeclaracionWhile
+     | DeclaracionDoWhile
+     | DeclaracionFor
+     | DeclaracionSwitch
+     | DeclaracionReturn
+     | DeclaracionContinuar
+     | DeclaracionTry
+     | BloqueCodigo
+     | DeclaracionExpresion
+
+
+SentenciaConId
+    -> OperadorAsignacion Expresion PuntoYComaOpcional
+     | UnidadMinimaSufijoReq ExpresionMultiplicativa' ExpresionAditiva'
+                         ExpresionRelacional' ExpresionIgualdad'
+                         ExpresionAnd' ExpresionOr' PuntoYComaOpcional
+     | ++ PuntoYComaOpcional
+     | -- PuntoYComaOpcional
+
+UnidadMinimaSufijoReq
+    -> ( Argumentos ) UnidadMinimaSufijo
+     | . id UnidadMinimaSufijo
+     | [ Expresion ] UnidadMinimaSufijo
+
+SentenciaConObjetoPropio
+    -> . id ObjetoPropioLenguajeSufijo
+       ExpresionMultiplicativa' ExpresionAditiva' ExpresionRelacional'
+       ExpresionIgualdad' ExpresionAnd' ExpresionOr' PuntoYComaOpcional
+
+SentenciaConConsola
+    -> . ConsolaMetodo ObjetoPropioLenguajeSufijo
+       ExpresionMultiplicativa' ExpresionAditiva' ExpresionRelacional'
+       ExpresionIgualdad' ExpresionAnd' ExpresionOr' PuntoYComaOpcional
+
+ConsolaMetodo
+    -> afirmar | agrupar | error | escribir
+     | info    | limpiar | tabla
+
+
+════════════════════════════════════════════════════════════════════
+  EXPRESIONES  (precedencia de menor a mayor, de arriba a abajo)
+════════════════════════════════════════════════════════════════════
+
+Expresion
+    -> ExpresionTernaria
+
+ExpresionTernaria
+    -> ExpresionOr ExpresionTernaria'
+
+ExpresionTernaria'
+    -> ? ExpresionTernaria : ExpresionTernaria
+     | ε
+
+ExpresionOr
+    -> ExpresionAnd ExpresionOr'
+
+ExpresionOr'
+    -> || ExpresionAnd ExpresionOr'
+     | ε
+
+ExpresionAnd
+    -> ExpresionIgualdad ExpresionAnd'
+
+ExpresionAnd'
+    -> && ExpresionIgualdad ExpresionAnd'
+     | ε
+
+ExpresionIgualdad
+    -> ExpresionRelacional ExpresionIgualdad'
+
+ExpresionIgualdad'
+    -> === ExpresionRelacional ExpresionIgualdad'
+     | !== ExpresionRelacional ExpresionIgualdad'
+     | ==  ExpresionRelacional ExpresionIgualdad'
+     | !=  ExpresionRelacional ExpresionIgualdad'
+     | ε
+
+ExpresionRelacional
+    -> ExpresionAditiva ExpresionRelacional'
+
+
+ExpresionRelacional'
+    -> <= ExpresionAditiva ExpresionRelacional'
+     | >= ExpresionAditiva ExpresionRelacional'
+     | <  ExpresionAditiva ExpresionRelacional'
+     | >  ExpresionAditiva ExpresionRelacional'
+     | ε
+
+ExpresionAditiva
+    -> ExpresionMultiplicativa ExpresionAditiva'
+
+ExpresionAditiva'
+    -> + ExpresionMultiplicativa ExpresionAditiva'
+     | - ExpresionMultiplicativa ExpresionAditiva'
+     | ε
+
+ExpresionMultiplicativa
+    -> ExpresionExponencial ExpresionMultiplicativa'
+
+ExpresionMultiplicativa'
+    -> * ExpresionExponencial ExpresionMultiplicativa'
+     | / ExpresionExponencial ExpresionMultiplicativa'
+     | % ExpresionExponencial ExpresionMultiplicativa'
+     | ε
+
+ExpresionExponencial
+    -> ExpresionUnaria ExpresionExponencial'
+
+ExpresionExponencial'
+    -> ** ExpresionUnaria ExpresionExponencial'
+     | ε
+
+ExpresionUnaria
+    -> ! ExpresionUnaria
+     | + ExpresionUnaria
+     | - ExpresionUnaria
+     | UnidadMinimaLenguaje
+
+
+UnidadMinimaLenguaje
+    -> id UnidadMinimaSufijo
+     | consola . ConsolaMetodo ObjetoPropioLenguajeSufijo
+     | ObjetoPropioLenguaje . id ObjetoPropioLenguajeSufijo
+     | number
+     | string
+     | verdadero
+     | falso
+     | nulo
+     | indefinido
+     | Infinito
+     | NuN
+     | ( Expresion )
+     | crear ClaseCreable ( Argumentos )
+     | [ Argumentos ]
+     | { PropiedadesObjeto }
+
+ClaseCreable
+    -> id | Arreglo | Cadena | Matriz #Objeto del programador, y los del aclcacne definidos en el documento
+
+PropiedadesObjeto
+    -> id PropiedadCuerpo ListaPropiedades
+     | ε
+
+ListaPropiedades
+    -> , id PropiedadCuerpo ListaPropiedades
+     | ε
+
+PropiedadCuerpo
+    -> ( Parametros ) BloqueCodigo
+     | : Expresion
+
+UnidadMinimaSufijo
+    -> ( Argumentos ) UnidadMinimaSufijo
+     | . id UnidadMinimaSufijo
+     | [ Expresion ] UnidadMinimaSufijo
+     | ε
+
+
+ObjetoPropioLenguaje
+    -> Numero | Booleano | Cadena | Arreglo | Matriz | Mate
+
+ObjetoPropioLenguajeSufijo
+    -> ( Argumentos )
+     | ε
+
+
+════════════════════════════════════════════════════════════════════
+  EXPRESIÓN-SENTENCIA
+════════════════════════════════════════════════════════════════════
+
+  # Solo cubre expresiones que NO empiezan con id
+  # (las de id van por SentenciaConId)
+
+DeclaracionExpresion
+    -> ExpresionUnariaSinId ExpresionMultiplicativa' ExpresionAditiva'
+       ExpresionRelacional' ExpresionIgualdad' ExpresionAnd' ExpresionOr'
+       PuntoYComaOpcional
+
+ExpresionUnariaSinId
+    -> ! ExpresionUnaria
+     | PrimarioSinId
+
+PrimarioSinId
+    -> number
+
+
+════════════════════════════════════════════════════════════════════
+  DECLARACIONES
+════════════════════════════════════════════════════════════════════
+
+Declaracion
+    -> DeclaracionVariable
+     | DeclaracionFuncion
+
+  # Expansión de: (const | mut | var) id (= Expresion)? ;
+
+DeclaracionVariable
+    -> const id DeclaracionVariableInicio
+     | mut   id DeclaracionVariableInicio
+     | var   id DeclaracionVariableInicio
+
+DeclaracionVariableInicio
+    -> = Expresion DeclaracionVariableCola
+     | DeclaracionVariableCola
+
+DeclaracionVariableCola #Multi Declaracion en la misma linea mut var1, var2;
+    -> , id DeclaracionVariableInicio
+     | ;
+     | ε
+
+DeclaracionFuncion
+    -> funcion id ( Parametros ) BloqueCodigo
+
+Parametros
+    -> id ListaParametros
+     | ε
+
+ListaParametros
+    -> , id ListaParametros
+     | ε
+
+BloqueCodigo
+    -> { ListaSentencias }
+
+
+════════════════════════════════════════════════════════════════════
+  OPERADORES DE ASIGNACIÓN
+════════════════════════════════════════════════════════════════════
+
+OperadorAsignacion
+    -> >>>= | **=  | <<=  | >>=  | &&=  | ||=  | ??=
+     | +=   | -=   | *=   | /=   | %=   | &=   | ^=
+     | |=   | =
+
+
+════════════════════════════════════════════════════════════════════
+  IF / ELSE
+════════════════════════════════════════════════════════════════════
+
+DeclaricionIf
+    -> si ( Expresion ) BloqueCodigo ElseOpcional
+
+ElseOpcional
+    -> sino ElseCuerpo
+     | ε
+
+ElseCuerpo
+    -> BloqueCodigo
+     | si ( Expresion ) BloqueCodigo ElseOpcional
+
+
+════════════════════════════════════════════════════════════════════
+  WHILE
+════════════════════════════════════════════════════════════════════
+
+DeclaracionWhile
+    -> mientras ( Expresion ) BloqueCodigo
+
+
+════════════════════════════════════════════════════════════════════
+  DO-WHILE
+════════════════════════════════════════════════════════════════════
+
+DeclaracionDoWhile
+    -> hacer BloqueCodigo mientras ( Expresion ) PuntoYComaOpcional
+
+
+════════════════════════════════════════════════════════════════════
+  FOR
+════════════════════════════════════════════════════════════════════
+
+DeclaracionFor
+    -> para ( ForInit ; Expresion ; ForIncremento ) BloqueCodigo
+
+ForInit
+    -> ForDeclaracion
+     | AsignacionSimple
+     | ε
+
+ForDeclaracion
+    -> const id ForDeclaracionInicio
+     | mut   id ForDeclaracionInicio
+     | var   id ForDeclaracionInicio
+
+ForDeclaracionInicio
+    -> = Expresion
+     | ε
+
+AsignacionSimple
+    -> id = Expresion
+
+ForIncremento
+    -> id ForIncrementoConId
+     | ε
+
+ForIncrementoConId
+    -> OperadorAsignacion Expresion
+     | UnidadMinimaSufijo ExpresionMultiplicativa' ExpresionAditiva'
+                      ExpresionRelacional' ExpresionIgualdad'
+                      ExpresionAnd' ExpresionOr'
+     | ++
+     | --
+
+
+════════════════════════════════════════════════════════════════════
+  SWITCH
+════════════════════════════════════════════════════════════════════
+
+DeclaracionSwitch
+    -> elegir ( Expresion ) { ListaCasos DefaultOpcional }
+
+ListaCasos
+    -> Caso ListaCasos
+     | ε
+
+Caso
+    -> caso Expresion : ListaSentencias romper PuntoYComaOpcional
+
+DefaultOpcional
+    -> porDefecto : ListaSentencias romper PuntoYComaOpcional
+     | ε
+
+
+════════════════════════════════════════════════════════════════════
+  RETURN
+════════════════════════════════════════════════════════════════════
+
+  # Expansión de: Expresion?
+
+DeclaracionReturn
+    -> retornar RetornoCuerpo
+
+  # Con expresión  → ; es opcional
+  # Sin expresión  → ; es obligatorio  (retornar ;)
+
+RetornoCuerpo
+    -> Expresion PuntoYComaOpcional
+     | ;
+
+
+════════════════════════════════════════════════════════════════════
+  CONTINUAR
+════════════════════════════════════════════════════════════════════
+
+DeclaracionContinuar
+    -> continuar ContinuarCuerpo
+
+ContinuarCuerpo
+    -> ;
+     | id PuntoYComaOpcional
+
+
+════════════════════════════════════════════════════════════════════
+  TRY-CATCH
+════════════════════════════════════════════════════════════════════
+
+DeclaracionTry
+    -> intentar BloqueCodigo capturar ( id ) BloqueCodigo
+
+
+════════════════════════════════════════════════════════════════════
+  PUNTO Y COMA OPCIONAL  (consume uno o más ';' seguidos)
+════════════════════════════════════════════════════════════════════
+
+PuntoYComaOpcional
+    -> ; PuntoYComaOpcional
+     | ε
+
+
+════════════════════════════════════════════════════════════════════
+  LLAMADAS  (referenciadas vía UnidadMinimaSufijo)
+════════════════════════════════════════════════════════════════════
+
+LlamadaFuncion
+    -> id ( Argumentos )
+
+LlamadaMetodo
+    -> id . id ( Argumentos )
+
+Argumentos
+    -> Expresion ListaArgumentos
+     | ε
+
+ListaArgumentos
+    -> , Expresion ListaArgumentos
+     | ε

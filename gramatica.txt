@@ -1,22 +1,26 @@
 # ── Punto inicial ────────────────────────────────────────────────────────────
-Programa -> ListaSentencias
+Programa -> PuntoYComaOpcional ListaSentencias
 ListaSentencias -> Sentencia ListaSentencias | ε
 
 # ── Sentencias ────────────────────────────────────────────────────────────────
 # El prefijo 'id' se factoriza para resolver el conflicto LL(1) entre
 # Asignacion y ExpresionStmt (ambas podian empezar con id)
-Sentencia -> id SentenciaConId | ObjetoBuiltIn SentenciaConBuiltIn | Declaracion | IfStmt | WhileStmt | DoWhileStmt | ForStmt | SwitchStmt | ReturnStmt | ContinuarStmt | TryStmt | ExpresionStmt
+Sentencia -> id SentenciaConId | consola SentenciaConConsola | ObjetoBuiltIn SentenciaConBuiltIn | Declaracion | IfStmt | WhileStmt | DoWhileStmt | ForStmt | SwitchStmt | ReturnStmt | ContinuarStmt | TryStmt | Bloque | ExpresionStmt
 
 # Despues de ver 'id': operador de asignacion => asignacion, llamada/metodo => expresion
 # PrimarioSufijoReq (sin ε) obliga a que el id vaya seguido de ( o . — evita que "id id" sea valido
-SentenciaConId -> OperadorAsignacion Expresion PuntoYComaOpcional | PrimarioSufijoReq ExprMultiplicativa' ExprAditiva' ExprRelacional' ExprIgualdad' ExprAnd' ExprOr' PuntoYComaOpcional
-PrimarioSufijoReq -> ( Argumentos ) | . id ( Argumentos )
+SentenciaConId -> OperadorAsignacion Expresion PuntoYComaOpcional | PrimarioSufijoReq ExprMultiplicativa' ExprAditiva' ExprRelacional' ExprIgualdad' ExprAnd' ExprOr' PuntoYComaOpcional | ++ PuntoYComaOpcional | -- PuntoYComaOpcional
+PrimarioSufijoReq -> ( Argumentos ) PrimarioSufijo | . id PrimarioSufijo | [ Expresion ] PrimarioSufijo
 
 # Despues de un objeto built-in: propiedad (Numero.MAX_VALUE) o metodo (consola.escribir(...))
 SentenciaConBuiltIn -> . id ObjetoBuiltInSufijo ExprMultiplicativa' ExprAditiva' ExprRelacional' ExprIgualdad' ExprAnd' ExprOr' PuntoYComaOpcional
+SentenciaConConsola -> . ConsolaMetodo ObjetoBuiltInSufijo ExprMultiplicativa' ExprAditiva' ExprRelacional' ExprIgualdad' ExprAnd' ExprOr' PuntoYComaOpcional
+ConsolaMetodo -> afirmar | agrupar | error | escribir | info | limpiar | tabla
 
 # ── Expresiones ───────────────────────────────────────────────────────────────
-Expresion -> ExprOr
+Expresion -> ExprTernaria
+ExprTernaria -> ExprOr ExprTernaria'
+ExprTernaria' -> ? ExprTernaria : ExprTernaria | ε
 ExprOr -> ExprAnd ExprOr'
 ExprOr' -> || ExprAnd ExprOr' | ε
 ExprAnd -> ExprIgualdad ExprAnd'
@@ -29,16 +33,22 @@ ExprRelacional -> ExprAditiva ExprRelacional'
 ExprRelacional' -> <= ExprAditiva ExprRelacional' | >= ExprAditiva ExprRelacional' | < ExprAditiva ExprRelacional' | > ExprAditiva ExprRelacional' | ε
 ExprAditiva -> ExprMultiplicativa ExprAditiva'
 ExprAditiva' -> + ExprMultiplicativa ExprAditiva' | - ExprMultiplicativa ExprAditiva' | ε
-ExprMultiplicativa -> ExprUnaria ExprMultiplicativa'
-ExprMultiplicativa' -> * ExprUnaria ExprMultiplicativa' | / ExprUnaria ExprMultiplicativa' | % ExprUnaria ExprMultiplicativa' | ε
-ExprUnaria -> ! ExprUnaria | Primario
+ExprMultiplicativa -> ExprExponencial ExprMultiplicativa'
+ExprMultiplicativa' -> * ExprExponencial ExprMultiplicativa' | / ExprExponencial ExprMultiplicativa' | % ExprExponencial ExprMultiplicativa' | ε
+ExprExponencial -> ExprUnaria ExprExponencial'
+ExprExponencial' -> ** ExprUnaria ExprExponencial' | ε
+ExprUnaria -> ! ExprUnaria | + ExprUnaria | - ExprUnaria | Primario
 
 # id PrimarioSufijo resuelve el conflicto: id | id(...) | id.id(...)
-Primario -> id PrimarioSufijo | ObjetoBuiltIn . id ObjetoBuiltInSufijo | number | string | ( Expresion ) | crear id ( Argumentos )
-PrimarioSufijo -> ( Argumentos ) | . id ( Argumentos ) | ε
+Primario -> id PrimarioSufijo | consola . ConsolaMetodo ObjetoBuiltInSufijo | ObjetoBuiltIn . id ObjetoBuiltInSufijo | number | string | verdadero  | falso | nulo | indefinido | Infinito | NuN | ( Expresion ) | crear ClaseCreable ( Argumentos ) | [ Argumentos ] | { PropiedadesObjeto }
+ClaseCreable -> id | Arreglo | Cadena | Matriz
+PropiedadesObjeto -> id PropiedadCuerpo ListaPropiedades | ε
+ListaPropiedades -> , id PropiedadCuerpo ListaPropiedades | ε
+PropiedadCuerpo -> ( Parametros ) Bloque | : Expresion
+PrimarioSufijo -> ( Argumentos ) PrimarioSufijo | . id PrimarioSufijo | [ Expresion ] PrimarioSufijo | ε
 
 # Tokens de objetos built-in — palabras reservadas que actuan como receptores de metodos
-ObjetoBuiltIn -> consola | Numero | Booleano | Cadena | Arreglo | Matriz | Mate
+ObjetoBuiltIn -> Numero | Booleano | Cadena | Arreglo | Matriz | Mate
 # Propiedad:  Numero.MAX_VALUE      → ObjetoBuiltInSufijo → ε
 # Metodo:     consola.escribir(...) → ObjetoBuiltInSufijo → ( Argumentos )
 # FIRST('(') ∩ FOLLOW(ObjetoBuiltInSufijo) = {} → sin conflicto LL(1)
@@ -55,7 +65,8 @@ Declaracion -> DeclaracionVariable | DeclaracionFuncion
 
 # Expansion de: (const | mut | var) id (= Expresion)? ;
 DeclaracionVariable -> const id DeclaracionVariableInicio | mut id DeclaracionVariableInicio | var id DeclaracionVariableInicio
-DeclaracionVariableInicio -> = Expresion PuntoYComaOpcional | PuntoYComaOpcional
+DeclaracionVariableInicio -> = Expresion DeclaracionVariableCola | DeclaracionVariableCola
+DeclaracionVariableCola -> , id DeclaracionVariableInicio | ; | ε
 
 DeclaracionFuncion -> funcion id ( Parametros ) Bloque
 Parametros -> id ListaParametros | ε
@@ -68,7 +79,8 @@ OperadorAsignacion -> >>>= | **= | <<= | >>= | &&= | ||= | ??= | += | -= | *= | 
 
 # ── If ────────────────────────────────────────────────────────────────────────
 IfStmt -> si ( Expresion ) Bloque ElseOpcional
-ElseOpcional -> sino Bloque | ε
+ElseOpcional -> sino ElseCuerpo | ε
+ElseCuerpo -> Bloque | si ( Expresion ) Bloque ElseOpcional
 
 # ── While ─────────────────────────────────────────────────────────────────────
 WhileStmt -> mientras ( Expresion ) Bloque
@@ -88,7 +100,7 @@ AsignacionSimple -> id = Expresion
 # si sigue '(' o '.' → expresion sufijada; si sigue ')' → ε (incremento vacio).
 # FIRST(OperadorAsignacion) ∩ FIRST(PrimarioSufijo) = {} → LL(1) seguro.
 ForIncremento -> id ForIncrementoConId | ε
-ForIncrementoConId -> OperadorAsignacion Expresion | PrimarioSufijo ExprMultiplicativa' ExprAditiva' ExprRelacional' ExprIgualdad' ExprAnd' ExprOr'
+ForIncrementoConId -> OperadorAsignacion Expresion | PrimarioSufijo ExprMultiplicativa' ExprAditiva' ExprRelacional' ExprIgualdad' ExprAnd' ExprOr' | ++ | --
 
 # ── Switch ────────────────────────────────────────────────────────────────────
 SwitchStmt -> elegir ( Expresion ) { ListaCasos DefaultOpcional }
@@ -115,7 +127,7 @@ ContinuarCuerpo -> ; | id PuntoYComaOpcional
 TryStmt -> intentar Bloque capturar ( id ) Bloque
 
 # ── Punto y coma opcional ─────────────────────────────────────────────────────
-PuntoYComaOpcional -> ; | ε
+PuntoYComaOpcional -> ; PuntoYComaOpcional | ε
 
 # ── Llamadas (referenciadas via PrimarioSufijo) ───────────────────────────────
 LlamadaFuncion -> id ( Argumentos )
